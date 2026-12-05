@@ -30,8 +30,7 @@ Research artifact; not audited and not for clinical use.
 > to the patient's secret. In v1 (commit `f257cad`) a holder of a valid
 > issuance record could redeem it under any other secret and obtain fresh
 > nullifiers, so the refill limit was not enforced; the new attack vectors
-> NT-021 and NT-022 cover this. The benchmark numbers below were measured on
-> v1 and are being re-measured on the current version.
+> NT-021 and NT-022 cover this.
 
 ---
 
@@ -85,9 +84,9 @@ Options are described in [`bench/README.md`](bench/README.md).
 
 ## Benchmark results
 
-*Protocol v1 (commit `f257cad`); re-measurement for v2 pending.* Both backends
-were measured with this procedure on five platforms. Every run passed all 46
-validation checks, and all five built byte-identical circuits.
+*Protocol v3 (release `bench-v3-2026-11-13`).* Both backends were measured with
+this procedure on five platforms. Every run passed all 47 validation checks, and
+all five built byte-identical circuits.
 
 ![Time per redemption on five platforms](docs/figures/benchmark_prove_time.svg)
 
@@ -95,17 +94,17 @@ validation checks, and all five built byte-identical circuits.
 
 | Median | Laptop | Desktop | Server | Jetson Orin Nano | Raspberry Pi 5* |
 |---|---:|---:|---:|---:|---:|
-| Groth16 prove / verify | 0.797 / 0.354 s | 0.588 / 0.224 s | 1.163 / 0.690 s | 2.479 / 0.854 s | 2.853 / 0.633 s |
-| UltraHonk prove / verify | 0.421 / 0.009 s | 0.293 / 0.007 s | 0.367 / 0.017 s | 0.733 / 0.023 s | 1.498 / 0.028 s |
+| Groth16 prove / verify | 0.925 / 0.373 s | 0.786 / 0.267 s | 0.943 / 0.557 s | 2.456 / 0.844 s | 2.811 / 0.613 s |
+| UltraHonk prove / verify | 0.478 / 0.011 s | 0.293 / 0.007 s | 0.319 / 0.015 s | 0.723 / 0.022 s | 1.461 / 0.026 s |
 | Proof size, Groth16 / UltraHonk | 0.8 KB / 14.3 KB | same | same | same | same |
 
-\*The Pi 5 had no heatsink or fan and reached 86.5 °C; its firmware reported the
-soft temperature limit in 61 % of samples, so its times are an upper bound (an
-earlier run, throttled in 93 % of samples, was only 5–8 % slower at proving). Full tables, run conditions and setup costs:
+\*The Pi 5 had no heatsink or fan and reached 85.9 °C; its firmware reported the
+soft temperature limit in 430 of 640 samples, so its times are an upper bound (an
+earlier, more heavily throttled run was only 5–8 % slower at proving). Full tables, run conditions and setup costs:
 [`docs/BENCHMARK_RESULTS.md`](docs/BENCHMARK_RESULTS.md). The raw result
 archives of all runs, with a script that recomputes every number from the
 individual runs, are in the release
-[bench-evidence-2026-10-30](https://github.com/SPriTLab-CSE-IITJ/zk-ePrescription/releases/tag/bench-evidence-2026-10-30).
+[bench-v3-2026-11-13](https://github.com/SPriTLab-CSE-IITJ/zk-ePrescription/releases/tag/bench-v3-2026-11-13).
 
 ---
 
@@ -114,7 +113,7 @@ individual runs, are in the release
 | Claim | Statement | Evidence |
 |---|---|---|
 | **C1** Equivalence | Both backends compute identical protocol values (Poseidon2 permutation and sponge, C, I, N, registry leaves, nodes and root) for identical inputs. | E1: 100/100 equal |
-| **C2** Soundness checks | Valid redemptions verify in both backends; every attack vector (24, including redemption under another patient secret and a reused v1 signature) is rejected by a circuit constraint or, for an out-of-range slot in Noir, by the u64 input type, the patient reference `I` is never public, tampered public inputs do not verify, and a redemption service fed with either backend's outputs accepts each refill slot once and rejects replays. | E2: summary table |
+| **C2** Soundness checks | Valid redemptions verify in both backends; every attack vector (25, including redemption under another patient secret and a reused v1 signature) is rejected by a circuit constraint or, for an out-of-range slot in Noir, by the u64 input type, the patient reference `I` is never public, tampered public inputs do not verify, and a redemption service fed with either backend's outputs accepts each refill slot once and rejects replays. | E2: summary table |
 | **C3** Performance | Per-redemption cost of both stacks on three x86-64 machines (laptop, desktop, 128-core server), as reported in [`docs/BENCHMARK_RESULTS.md`](docs/BENCHMARK_RESULTS.md). | E3 |
 | **C4** ARM64 boards | The same protocol runs and is benchmarked on NVIDIA Jetson Orin Nano and Raspberry Pi 5. | E4 |
 
