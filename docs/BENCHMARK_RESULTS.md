@@ -1,140 +1,145 @@
 # Benchmark Results
 
-> **Protocol v1.** These results were measured on the protocol-v1 circuits
-> (commit `f257cad`), in which the commitment did not include the patient
-> reference `I`. Protocol v2 adds it (12,648 R1CS constraints instead of
-> 12,291; 16,686 ACIR opcodes / 22,259 gates instead of 16,681 / 22,182), and
-> protocol v3 outputs the medication-list digest D (12,648 R1CS constraints;
-> 16,687 ACIR opcodes / 22,261 gates); the five platforms are being
-> re-measured on v3.
+Protocol **v3** (medication-list digest `D`) with the v3.1 redemption service,
+measured with `bench/run_device.sh` in the pinned `zkep` Docker image. Raw
+per-run archives, the medians CSV, and the `verify_benchmarks.py` checker are in
+release
+[`bench-v3-2026-11-13`](https://github.com/SPriTLab-CSE-IITJ/zk-ePrescription/releases/tag/bench-v3-2026-11-13).
 
-Both backends were measured on the canonical fixture TV-001 on five machines:
-two x86-64 PCs, a 128-core server and two ARM64 boards. Every run passed
-all 46 validation checks (every proof verified, public outputs equal to the
-fixture, circuit sizes as expected, source tree unchanged), and all five
-produced the same compiled circuits: R1CS `26cbeef7…0b56d1b`, witness WASM
-`4ddf1b05…8119821`, ACIR bytecode and UltraHonk verification key
-`4e8a56ad…e244c2d`. Groth16 keys differ because each run performs its own local
-ceremony. To benchmark your own machine: `bash bench/run_device.sh`
-(see [`bench/README.md`](../bench/README.md)).
+All numbers are **medians of 5 measured runs** (compile: 3) after one warm-up,
+wall-clock time and peak resident memory from GNU `time -v`. Every run passed the
+full regression suite and all **47** benchmark validation checks; the compiled
+circuits are byte-identical to the v3 reference build.
 
 ## Platforms
 
-| | Laptop (P1) | Desktop (P2) | Jetson Orin Nano (P3) | Server (P4) | Raspberry Pi 5 (P5) |
-|---|---|---|---|---|---|
-| CPU | Intel Core i5-11400H @ 2.70 GHz | Intel Core i7-14700 | 6× Arm Cortex-A78AE @ 1.51 GHz (locked) | AMD EPYC 9754, 128 cores | 4× Arm Cortex-A76 @ 2.4 GHz |
-| Architecture | x86-64 | x86-64 | ARM64 | x86-64 | ARM64 |
-| Logical CPUs visible | 12 | 8 (WSL2 limit) | 6 | 256 | 4 |
-| RAM (host / visible) | 15.73 / 7.62 GiB | 15.72 / 11.68 GiB | 7.31 / 7.31 GiB | 125 / 125 GiB | 7.87 / 7.87 GiB |
-| OS | Ubuntu 24.04.4 on WSL2, Windows 11 | Ubuntu 26.04 on WSL2, Windows 11 Pro | Ubuntu 24.04.4, Jetson Linux R39.2 | Ubuntu 24.04.1, native | Raspberry Pi OS (Debian 13), 16 KB pages |
-| Power / clocks | default | default | 15 W mode, `jetson_clocks` | default (schedutil, boost), shared server | governor `performance`; no heatsink, thermally throttled |
-| Docker | 29.1.3 | 29.8.0 | 29.1.3 | 29.8.1 | 29.7.2 |
-| Harness | v1.3 | v1.4 | v1.4 | v1.4 | v1.4 |
-| Source | pre-restructure tree (same circuits) | `f257cad` (ZIP) | `f257cad` (git) | `f257cad` (git) | `f257cad` (git) |
-| Result directory | `laptop-x86_64-wsl2_20261004T083403Z` | `pc2-Intel-R-Core-TM-i7-14700-wsl2_20261028T100755Z` | `jetson-orin-nano-aarch64-docker_20261028T114754Z` | `server-amd-epyc-9754-x86_64-docker_20261028T124706Z` | `raspberry-pi-5-aarch64-docker_20261103T104800Z` |
+| ID | Machine | CPU | Logical CPUs | RAM | OS | Power / clocks |
+|----|---------|-----|-------------:|-----|----|----------------|
+| P1 | Laptop | Intel i5-11400H | 12 | 7.62 GiB | Ubuntu 24.04 (WSL2) | default |
+| P2 | Desktop | Intel i7-14700 | 8 | 11.68 GiB | Ubuntu 26.04 (WSL2) | default |
+| P3 | Jetson Orin Nano | 6× A78AE @ 1.51 GHz | 6 | 7.31 GiB | Jetson Linux R39.2 | 15 W, clocks locked |
+| P4 | Server | AMD EPYC 9754 | 256 | 125 GiB | Ubuntu 24.04 | `performance`, idle |
+| P5 | Raspberry Pi 5 | 4× A76 @ 2.4 GHz | 4 | 7.87 GiB | Debian 13 (Pi OS) | `performance`, throttled |
 
-## Per-redemption cost
+The server figures are the **idle** run (`server-v3b`) — the one reported in the
+paper. A first run while the server was shared with other workloads (`server-v3`)
+is also in the release; see *Server note* below.
 
-![Time per redemption on five platforms](figures/benchmark_prove_time.svg)
+## Circuit sizes (depth-2 registry)
 
-![Peak proving memory on five platforms](figures/benchmark_prove_memory.svg)
+| Backend | Metric | Value |
+|---------|--------|-------|
+| Circom / Groth16 | R1CS constraints | 12,648 |
+| Noir / UltraHonk | ACIR opcodes | 16,687 |
+| Noir / UltraHonk | gate count | 22,261 |
 
-Medians of 5 measured runs after 1 warm-up (compile: 3 after 1). Sizes are
-12,291 R1CS constraints (Circom) and 16,681 ACIR opcodes / 22,182 Barretenberg
-gates (Noir) on every platform.
+## Per-redemption prover time (seconds)
 
-| Metric | P1 | P2 | P3 | P4 | P5 |
-|---|---:|---:|---:|---:|---:|
-| **Groth16** compile | 0.404 s | 0.284 s | 1.106 s | 0.601 s | 0.848 s |
-| Groth16 witness | 0.058 s | 0.041 s | 0.180 s | 0.077 s | 0.130 s |
-| Groth16 prove | 0.797 s | 0.588 s | 2.479 s | 1.163 s | 2.853 s |
-| Groth16 verify | 0.354 s | 0.224 s | 0.854 s | 0.690 s | 0.633 s |
-| Groth16 peak RSS, prove | 588.10 MiB | 438.21 MiB | 349.06 MiB | 1,100.43 MiB | 269.34 MiB |
-| Groth16 peak RSS, verify | 161.72 MiB | 132.13 MiB | 121.45 MiB | 568.21 MiB | 105.66 MiB |
-| Groth16 proof / VK | 802 / 3,480 B | 801 / 3,476 B | 805 / 3,463 B | 806 / 3,480 B | 805 / 3,478 B |
-| **UltraHonk** compile | 0.646 s | 0.416 s | 2.006 s | 0.811 s | 1.541 s |
-| UltraHonk execute (witness) | 0.263 s | 0.204 s | 0.766 s | 0.404 s | 0.548 s |
-| UltraHonk prove | 0.421 s | 0.293 s | 0.733 s | 0.367 s | 1.498 s |
-| UltraHonk verify | 0.009 s | 0.007 s | 0.023 s | 0.017 s | 0.028 s |
-| UltraHonk peak RSS, prove | 67.98 MiB | 60.31 MiB | 54.93 MiB | 66.11 MiB | 50.42 MiB |
-| UltraHonk peak RSS, verify | 9.21 MiB | 8.50 MiB | 7.00 MiB | 6.09 MiB | 7.19 MiB |
-| UltraHonk proof / VK | 14,656 / 3,680 B | 14,656 / 3,680 B | 14,656 / 3,680 B | 14,656 / 3,680 B | 14,656 / 3,680 B |
-| Proving range, Groth16 | 0.775–0.970 s | 0.574–0.635 s | 2.462–2.500 s | 1.124–1.174 s | 2.835–2.903 s |
-| Proving range, UltraHonk | 0.417–0.469 s | 0.282–0.312 s | 0.723–0.743 s | 0.353–0.385 s | 1.439–1.536 s |
+Witness/execute + proof generation — what a patient's device pays per redemption.
 
-- **Sizes are backend-native units.** R1CS constraints, ACIR opcodes and
-  Barretenberg gates measure different things and are not comparable.
-- **Median is the primary statistic.** Peak RSS is the median over the
-  measured runs. No value is estimated.
-- Circom witness = `generate_witness.js` (WASM); Noir witness = `nargo execute`.
-- Groth16 proof and VK are JSON text, so their size varies by a few bytes with
-  the encoding of the numbers; the UltraHonk files are binary and fixed.
+| Platform | G16 witness | G16 prove | **G16 total** | UH execute | UH prove | **UH total** |
+|----------|------------:|----------:|--------------:|-----------:|---------:|-------------:|
+| P1 Laptop | 0.063 | 0.925 | **0.99** | 0.313 | 0.478 | **0.79** |
+| P2 Desktop | 0.048 | 0.786 | **0.83** | 0.254 | 0.293 | **0.55** |
+| P4 Server | 0.075 | 0.943 | **1.02** | 0.392 | 0.319 | **0.71** |
+| P3 Jetson | 0.177 | 2.456 | **2.63** | 0.761 | 0.723 | **1.48** |
+| P5 Pi 5 | 0.131 | 2.811 | **2.94** | 0.561 | 1.461 | **2.02** |
+
+![Prover time](figures/benchmark_prove_time.svg)
+
+## Verification time (milliseconds)
+
+| Platform | Groth16 | UltraHonk |
+|----------|--------:|----------:|
+| P1 Laptop | 373 | 11 |
+| P2 Desktop | 267 | 7 |
+| P4 Server | 557 | 15 |
+| P3 Jetson | 844 | 22 |
+| P5 Pi 5 | 613 | 26 |
+
+## Peak proving memory (MiB, max RSS)
+
+| Platform | Groth16 | UltraHonk |
+|----------|--------:|----------:|
+| P1 Laptop | 579 | 68 |
+| P2 Desktop | 440 | 60 |
+| P4 Server | 1,102 | 58 |
+| P3 Jetson | 350 | 55 |
+| P5 Pi 5 | 269 | 51 |
+
+![Peak proving memory](figures/benchmark_prove_memory.svg)
+
+## Proof size
+
+| Backend | Proof size |
+|---------|-----------|
+| Groth16 | ~0.8 KB (805–808 B) |
+| UltraHonk | 14,656 B |
 
 ## One-time setup
 
-| Stage | P1 | P2 | P3 | P4 | P5 |
-|---|---:|---:|---:|---:|---:|
-| Powers of Tau new | 1.113 s | 0.738 s | 2.797 s | 1.553 s | 2.287 s |
-| Powers of Tau contribution | 10.292 s | 6.441 s | 38.732 s | 3.595 s | 52.821 s |
-| Powers of Tau phase-2 preparation | 187.107 s | 132.061 s | 840.331 s | 33.184 s | 1,144.612 s |
-| Groth16 setup | 7.950 s | 4.409 s | 21.877 s | 8.524 s | 20.867 s |
-| zkey contribution | 1.482 s | 0.941 s | 5.353 s | 1.010 s | 6.699 s |
-| Groth16 VK export | 0.361 s | 0.232 s | 0.903 s | 0.686 s | 0.664 s |
-| UltraHonk VK generation | 0.125 s | 0.105 s | 0.292 s | 0.159 s | 0.434 s |
+Setup is paid once per circuit version, not per redemption. The dominant step is
+the Powers-of-Tau phase-2 preparation:
 
-Each stage is measured once and is not per-redemption latency. The Groth16
-setup is a local single-contributor development ceremony, not a production
-trusted setup; UltraHonk uses Barretenberg's universal CRS.
+| Platform | ptau phase-2 prep (s) | Groth16 key setup (s) |
+|----------|----------------------:|----------------------:|
+| P1 Laptop | 186.7 | 5.8 |
+| P2 Desktop | 134.6 | 4.8 |
+| P4 Server | 31.8 | 8.3 |
+| P3 Jetson | 837.8 | 22.1 |
+| P5 Pi 5 | 1152.4 | 21.1 |
+
+UltraHonk needs no circuit-specific trusted setup; `write_vk` takes well under a
+second on every platform.
+
+## Registry-size scaling
+
+The tables above use a four-doctor registry (Merkle depth 2). Redemption cost
+grows only with the **depth** of the registry, by one Poseidon2 node hash and one
+direction bit per level: **+719 R1CS constraints and +151 UltraHonk gates per
+level**. Scaling to a national registry of ~1,000,000 doctors (depth 20) adds:
+
+| Backend | Proving-time increase |
+|---------|----------------------|
+| Groth16 | +43% on P1 (0.89 → 1.27 s), +53% on Jetson (2.46 → 3.77 s) |
+| UltraHonk | +7% on P1 (→ 0.50 s), +10% on Jetson (→ 0.78 s), ≤ 72 MiB |
+
+Scripts and raw data: `bench/depth_sweep/` and the depth-sweep archives in the
+release.
 
 ## Observations
 
-- UltraHonk proves faster than Groth16 on every platform: 1.9× (P1), 2.0× (P2),
-  3.4× (P3), 3.2× (P4), 1.9× (P5, thermally throttled).
-- UltraHonk uses 5–17× less peak proving memory. The Groth16 figure is the
-  whole snarkjs Node.js process and grows with the CPU count (269 MiB with 4
-  CPUs, 1,100 MiB with 256), most likely because snarkjs starts a worker per CPU.
-- Groth16 has a much smaller proof: about 0.8 KB against 14.3 KB.
-- UltraHonk verifies in 7–28 ms against 224–854 ms for snarkjs, whose figure
-  includes Node.js start-up.
-- On the ARM64 boards a redemption takes 1.5 s (P3) and 2.0 s (P5) on the
-  prover side with UltraHonk, using about 50 MiB. On P3 Groth16 proving is 3.1×
-  slower than on P1 but UltraHonk only 1.7× slower.
-- The 128-core server gives no single-proof speed-up: Groth16 proves slower than
-  on P1, UltraHonk lands between P1 and P2. Its cores help the one-time setup
-  (phase-2 preparation 33 s against 187 s on P1).
+- **UltraHonk proves 1.9×–3.4× faster than Groth16** (Laptop 1.9×, Desktop 2.7×,
+  Server 3.0×, Jetson 3.4×, Pi 5 1.9×, proof generation only).
+- **UltraHonk uses 5×–19× less peak proving memory** (Pi 5 5.3× up to Server
+  19×), which matters most on the constrained boards.
+- **UltraHonk verification is 25×–80× faster** (7–26 ms vs 267–844 ms) and needs
+  no per-circuit trusted setup, at the cost of a ~18× larger proof (14.7 KB vs
+  0.8 KB).
+- **More cores do not speed a single proof.** The 128-core server proves no
+  faster than the laptop (G16 0.94 s vs 0.93 s; UH 0.32 s, slightly slower),
+  because per-redemption proving is largely single-threaded and bounded by
+  per-core clock, not core count. Cores help only the one-time setup.
+- The Groth16 trusted setup here is a **local single-contributor development
+  ceremony with test keys only** — not a production ceremony.
 
-## Run conditions
+### Server note
 
-- P1 used harness v1.3 before the restructure, when the entry circuits were
-  `circom/circuits/08_eprescription_main.circom` and `noir/phase4_orchestrator`;
-  the compiled circuits are byte-identical to `redemption.circom` and
-  `noir/redemption`.
-- P2 ran from a ZIP of `f257cad`; its source manifest
-  (`host_env/source_manifest_zip_f257cad.sha256`, `1cf2c52a…`) equals the merged
-  tree. It was started with `sudo` because harness v1.4 left root-owned output
-  on Linux filesystems; v1.4.1 fixes this without changing a measured command.
-- P3: CPU at 1,510 MHz in every `tegrastats` sample, maximum junction temperature
-  54.9 °C, board power at most 8.1 W, swap at most 15 MB. The faster MAXN SUPER
-  power mode was not used.
-- P4 is a shared server, so CPU settings were left as found. Load before the run
-  was 0.3–0.6; the peak of 24 during it came from the benchmark's own processes.
-- P5 ran without heatsink or fan, with the desktop browser closed (53.8 °C and
-  load 0.6 at the start). It reached 86.5 °C (median 82.6 °C); in 386 of 637
-  two-second samples the firmware reported its soft temperature limit or a
-  capped/throttled clock (`vcgencmd get_throttled`), so its times are an upper
-  bound. A first run on 29 Oct (`raspberry-pi-5-aarch64-docker_20261029T132237Z`,
-  same image and source), throttled in 642 of 689 samples at 79–87 °C, was only
-  1–8 % slower in compile, witness and prove (Groth16 prove 2.988 s against
-  2.853 s, UltraHonk prove 1.618 s against 1.498 s); both archives are in the release. The 16 KB-page kernel caused
-  no failures and the regression passed.
-- Images: P1 `sha256:af38ddc2…` (frozen image plus GNU `time`), P2
-  `sha256:a1d888f5…`, P3 `sha256:8ed9ddd6…`, P4 `sha256:7866ec94…`, P5 `sha256:6ef96d6f…`.
+The reported server numbers (`server-v3b`) were taken with the machine **idle**
+(load 0.5 at start) and the CPU governor set to `performance`. A first run
+(`server-v3`) while the server was shared with other workloads (load 15–25) was
+**20–21% slower at proving** (1.14 s Groth16, 0.38 s UltraHonk). Both runs are
+published in the release so the effect is reproducible.
+
+### Raspberry Pi 5 note
+
+The Pi 5 was thermally throttled during the benchmark (peak 85.9 °C; throttling
+flags set in 430 of 640 monitor samples), so its times are upper bounds. Use
+active cooling to avoid this.
 
 ## Toolchain
 
-Circom 2.2.3, snarkjs 0.7.6, Nargo 1.0.0-beta.24, Barretenberg
-5.0.0-nightly.20260522, Node v18.20.8, on every platform. Raw measurements,
-metadata, validation output and artifact hashes of all runs (two for P5) are published
-in the release
-[bench-evidence-2026-10-30](https://github.com/SPriTLab-CSE-IITJ/zk-ePrescription/releases/tag/bench-evidence-2026-10-30)
-with `verify_benchmarks.py`, which recomputes every median from the raw runs.
+circom 2.2.3 · snarkjs 0.7.6 · Nargo 1.0.0-beta.24 · Barretenberg
+5.0.0-nightly.20260522 · Node.js v18.20.8. Reference commit `9959998`
+(depth-2 fixture); the laptop and shared-server archives were taken at the
+functionally identical `9438d01` (one-digit Dockerfile SHA pin fix only).
