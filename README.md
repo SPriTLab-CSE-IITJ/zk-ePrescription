@@ -94,9 +94,9 @@ all five built byte-identical circuits.
 
 | Median | Laptop | Desktop | Server | Jetson Orin Nano | Raspberry Pi 5* |
 |---|---:|---:|---:|---:|---:|
-| Groth16 prove / verify | 0.925 / 0.373 s | 0.786 / 0.267 s | 0.943 / 0.557 s | 2.456 / 0.844 s | 2.811 / 0.613 s |
-| UltraHonk prove / verify | 0.478 / 0.011 s | 0.293 / 0.007 s | 0.319 / 0.015 s | 0.723 / 0.022 s | 1.461 / 0.026 s |
-| Proof size, Groth16 / UltraHonk | 0.8 KB / 14.3 KB | same | same | same | same |
+| Groth16 prove / verify | 0.925 / 0.373 s | 0.786 / 0.267 s | 1.142 / 0.675 s | 2.456 / 0.844 s | 2.811 / 0.613 s |
+| UltraHonk prove / verify | 0.478 / 0.011 s | 0.293 / 0.007 s | 0.384 / 0.017 s | 0.723 / 0.022 s | 1.461 / 0.026 s |
+| Proof size, Groth16 / UltraHonk | 806 B / 14,656 B | same | same | same | same |
 
 \*The Pi 5 had no heatsink or fan and reached 85.9 °C; its firmware reported the
 soft temperature limit in 430 of 640 samples, so its times are an upper bound (an

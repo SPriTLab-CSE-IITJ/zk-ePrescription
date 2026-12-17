@@ -4,7 +4,7 @@
 set -euo pipefail
 LABEL="${1:?label, e.g. desktop}"; DEPTHS="${2:-2 4 8 12 16 20}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="${REPO:-$HOME/zkep-publish}"
+REPO="${REPO:-$(cd "$HERE/../.." && pwd)}"   # repository root (override with REPO=...)
 OUT="$REPO/results/depth_sweep_${LABEL}_$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$OUT"
 git -C "$REPO" rev-parse HEAD > "$OUT/commit.txt"

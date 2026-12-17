@@ -18,12 +18,12 @@ circuits are byte-identical to the v3 reference build.
 | P1 | Laptop | Intel i5-11400H | 12 | 7.62 GiB | Ubuntu 24.04 (WSL2) | default |
 | P2 | Desktop | Intel i7-14700 | 8 | 11.68 GiB | Ubuntu 26.04 (WSL2) | default |
 | P3 | Jetson Orin Nano | 6× A78AE @ 1.51 GHz | 6 | 7.31 GiB | Jetson Linux R39.2 | 15 W, clocks locked |
-| P4 | Server | AMD EPYC 9754 | 256 | 125 GiB | Ubuntu 24.04 | `performance`, idle |
+| P4 | Server | AMD EPYC 9754 | 256 | 125 GiB | Ubuntu 24.04 | shared with other workloads |
 | P5 | Raspberry Pi 5 | 4× A76 @ 2.4 GHz | 4 | 7.87 GiB | Debian 13 (Pi OS) | `performance`, throttled |
 
-The server figures are the **idle** run (`server-v3b`) — the one reported in the
-paper. A first run while the server was shared with other workloads (`server-v3`)
-is also in the release; see *Server note* below.
+The server figures are the run taken while the server was **shared with other
+workloads** (`server-v3`), the one reported in the paper. A second run with the
+server idle (`server-v3b`) is also in the release; see *Server note* below.
 
 ## Circuit sizes (depth-2 registry)
 
@@ -41,7 +41,7 @@ Witness/execute + proof generation — what a patient's device pays per redempti
 |----------|------------:|----------:|--------------:|-----------:|---------:|-------------:|
 | P1 Laptop | 0.063 | 0.925 | **0.99** | 0.313 | 0.478 | **0.79** |
 | P2 Desktop | 0.048 | 0.786 | **0.83** | 0.254 | 0.293 | **0.55** |
-| P4 Server | 0.075 | 0.943 | **1.02** | 0.392 | 0.319 | **0.71** |
+| P4 Server | 0.075 | 1.142 | **1.22** | 0.413 | 0.384 | **0.80** |
 | P3 Jetson | 0.177 | 2.456 | **2.63** | 0.761 | 0.723 | **1.48** |
 | P5 Pi 5 | 0.131 | 2.811 | **2.94** | 0.561 | 1.461 | **2.02** |
 
@@ -53,7 +53,7 @@ Witness/execute + proof generation — what a patient's device pays per redempti
 |----------|--------:|----------:|
 | P1 Laptop | 373 | 11 |
 | P2 Desktop | 267 | 7 |
-| P4 Server | 557 | 15 |
+| P4 Server | 675 | 17 |
 | P3 Jetson | 844 | 22 |
 | P5 Pi 5 | 613 | 26 |
 
@@ -63,7 +63,7 @@ Witness/execute + proof generation — what a patient's device pays per redempti
 |----------|--------:|----------:|
 | P1 Laptop | 579 | 68 |
 | P2 Desktop | 440 | 60 |
-| P4 Server | 1,102 | 58 |
+| P4 Server | 1,100 | 62 |
 | P3 Jetson | 350 | 55 |
 | P5 Pi 5 | 269 | 51 |
 
@@ -73,7 +73,7 @@ Witness/execute + proof generation — what a patient's device pays per redempti
 
 | Backend | Proof size |
 |---------|-----------|
-| Groth16 | ~0.8 KB (805–808 B) |
+| Groth16 | 805–808 B as JSON (128 B in compressed binary form) |
 | UltraHonk | 14,656 B |
 
 ## One-time setup
@@ -85,9 +85,12 @@ the Powers-of-Tau phase-2 preparation:
 |----------|----------------------:|----------------------:|
 | P1 Laptop | 186.7 | 5.8 |
 | P2 Desktop | 134.6 | 4.8 |
-| P4 Server | 31.8 | 8.3 |
+| P4 Server† | 31.8 | 8.3 |
 | P3 Jetson | 837.8 | 22.1 |
 | P5 Pi 5 | 1152.4 | 21.1 |
+
+†Server setup times are from the idle run (`server-v3b`); in the shared run the
+phase-2 preparation took about 33 s.
 
 UltraHonk needs no circuit-specific trusted setup; `write_vk` takes well under a
 second on every platform.
@@ -111,24 +114,26 @@ release.
 
 - **UltraHonk proves 1.9×–3.4× faster than Groth16** (Laptop 1.9×, Desktop 2.7×,
   Server 3.0×, Jetson 3.4×, Pi 5 1.9×, proof generation only).
-- **UltraHonk uses 5×–19× less peak proving memory** (Pi 5 5.3× up to Server
-  19×), which matters most on the constrained boards.
-- **UltraHonk verification is 25×–80× faster** (7–26 ms vs 267–844 ms) and needs
-  no per-circuit trusted setup, at the cost of a ~18× larger proof (14.7 KB vs
-  0.8 KB).
-- **More cores do not speed a single proof.** The 128-core server proves no
-  faster than the laptop (G16 0.94 s vs 0.93 s; UH 0.32 s, slightly slower),
-  because per-redemption proving is largely single-threaded and bounded by
-  per-core clock, not core count. Cores help only the one-time setup.
+- **UltraHonk uses 5×–18× less peak proving memory** (Pi 5 5.3× up to Server
+  18×), which matters most on the constrained boards.
+- **UltraHonk verification is 24×–40× faster** (7–26 ms vs 267–844 ms) and needs
+  no per-circuit trusted setup, at the cost of a larger proof (14,656 B vs
+  805–808 B as JSON, or 128 B compressed).
+- **More cores do not speed a single proof.** The 128-core server proves
+  Groth16 more slowly than the laptop (1.14 s vs 0.93 s), because
+  per-redemption proving depends mainly on per-core clock (up to 3.1 GHz on the
+  server against 4.5–5.4 GHz on the PCs), and the server was shared with other
+  workloads during the run. Cores help only the one-time setup.
 - The Groth16 trusted setup here is a **local single-contributor development
   ceremony with test keys only** — not a production ceremony.
 
 ### Server note
 
-The reported server numbers (`server-v3b`) were taken with the machine **idle**
-(load 0.5 at start) and the CPU governor set to `performance`. A first run
-(`server-v3`) while the server was shared with other workloads (load 15–25) was
-**20–21% slower at proving** (1.14 s Groth16, 0.38 s UltraHonk). Both runs are
+The reported server numbers (`server-v3`) were taken while the machine was
+**shared with other workloads** (load 15–25). A second run (`server-v3b`) with
+the machine **idle** (load 0.5 at start, CPU governor `performance`) proved
+about 17% faster: 0.943 s for Groth16 and 0.319 s for UltraHonk (verification
+557 ms and 15 ms, peak proving memory 1,102 MiB and 58 MiB). Both runs are
 published in the release so the effect is reproducible.
 
 ### Raspberry Pi 5 note
